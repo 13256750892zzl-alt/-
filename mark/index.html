@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>豆包公式 → Word 转换工具</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #f0f2f5;
+      --card-bg: #ffffff;
+      --text: #1f2937;
+      --text-secondary: #6b7280;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-light: #eff6ff;
+      --border: #e5e7eb;
+      --shadow: 0 4px 24px rgba(0,0,0,0.08);
+      --radius: 12px;
+      --success: #059669;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+
+    html.dark {
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --text: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #60a5fa;
+      --primary-light: #1e3a5f;
+      --border: #334155;
+      --shadow: 0 4px 24px rgba(0,0,0,0.4);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      transition: background 0.3s, color 0.3s;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 32px 20px;
+    }
+
+    /* Header */
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .logo-icon { font-size: 32px; }
+
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .subtitle {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      margin-top: 6px;
+    }
+
+    /* Theme toggle */
+    .theme-toggle {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      cursor: pointer;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+      box-shadow: var(--shadow);
+    }
+
+    .theme-toggle:hover { transform: scale(1.1); }
+
+    /* Card */
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      margin-bottom: 20px;
+      overflow: hidden;
+      transition: background 0.3s, border-color 0.3s;
+    }
+
+    .card-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--primary-light);
+    }
+
+    html.dark .card-header { background: rgba(59,130,246,0.1); }
+
+    .card-title {
+      font-weight: 600;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title .badge {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 20px;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 500;
+    }
+
+    .paste-hint {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    .card-body { padding: 16px 20px; }
+
+    /* Textarea / Editable */
+    .paste-area {
+      width: 100%;
+      min-height: 200px;
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      color: var(--text);
+      background: transparent;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+      line-height: 1.7;
+    }
+
+    .paste-area:focus { border-color: var(--primary); border-style: solid; }
+    .paste-area:empty::before {
+      content: attr(data-placeholder);
+      color: var(--text-secondary);
+      pointer-events: none;
+    }
+
+    /* Preview area */
+    .preview-area {
+      width: 100%;
+      min-height: 200px;
+      padding: 14px 16px;
+      font-size: 0.95rem;
+      line-height: 1.8;
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .preview-area:focus { border-color: var(--success); border-style: solid; }
+    .preview-area:empty::before {
+      content: '预览区 — 转换后的内容将在此显示';
+      color: var(--text-secondary);
+      pointer-events: none;
+    }
+
+    /* KaTeX font size for readability */
+    .preview-area .katex { font-size: 1.05em; }
+    .preview-area .katex-display {
+      margin: 0.6em 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 4px 0;
+    }
+
+    /* Button bar */
+    .btn-bar {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    .btn {
+      padding: 10px 24px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(37,99,235,0.3);
+    }
+
+    .btn-secondary {
+      background: var(--card-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--primary); color: var(--primary); }
+
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover {
+      background: #047857;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(5,150,105,0.3);
+    }
+
+    /* Stats */
+    .stats {
+      display: flex;
+      gap: 24px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .stat {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .stat-value {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--primary);
+      display: block;
+    }
+
+    /* Status bar */
+    .status-bar {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-bottom: 24px;
+      min-height: 20px;
+    }
+    .status-bar.success { color: var(--success); }
+    .status-bar.error { color: var(--error); }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      padding: 20px;
+      color: var(--text-secondary);
+      font-size: 0.75rem;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: #1e293b;
+      color: #f1f5f9;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      opacity: 0;
+      transition: all 0.3s ease;
+      pointer-events: none;
+      z-index: 1000;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      .container { padding: 16px 12px; }
+      h1 { font-size: 1.3rem; }
+      .btn { padding: 8px 16px; font-size: 0.85rem; }
+    }
+
+    /* How-to section */
+    .how-to {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 24px;
+    }
+
+    .how-to-title {
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .how-to ol {
+      padding-left: 20px;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      line-height: 1.8;
+    }
+
+    .how-to ol li { margin-bottom: 4px; }
+
+    .how-to ol li strong { color: var(--primary); }
+
+    .how-to .warning-note {
+      margin-top: 10px;
+      padding: 8px 12px;
+      background: #fffbeb;
+      border-left: 3px solid var(--warning);
+      border-radius: 0 6px 6px 0;
+      font-size: 0.8rem;
+      color: #92400e;
+    }
+
+    html.dark .how-to .warning-note {
+      background: rgba(217, 119, 6, 0.1);
+      color: #fbbf24;
+    }
+  </style>
+</head>
+<body>
+  <button class="theme-toggle" id="themeToggle" title="切换主题">🌙</button>
+
+  <div class="container">
+    <header>
+      <div class="logo">
+        <span class="logo-icon">📐</span>
+        <h1>豆包公式 → Word 转换工具</h1>
+      </div>
+      <p class="subtitle">从豆包复制的 LaTeX 公式粘贴到这里，一键转换后在 Word 中完美显示</p>
+    </header>
+
+    <div class="how-to">
+      <div class="how-to-title">📖 使用说明</div>
+      <ol>
+        <li>在豆包中全选内容（<strong>Ctrl+A</strong>），复制（<strong>Ctrl+C</strong>）</li>
+        <li>切换回此页面，在下方粘贴区按 <strong>Ctrl+V</strong> 粘贴</li>
+        <li>点击 <strong>⚡ 转换并预览</strong>，确认公式渲染正确</li>
+        <li>点击 <strong>📋 复制到剪贴板</strong>，再到 Word 中按 <strong>Ctrl+V</strong> 粘贴</li>
+      </ol>
+      <div class="warning-note">
+        💡 注意：粘贴时请使用 <strong>Ctrl+V</strong>，不要右键粘贴。右键粘贴可能只粘贴纯文本，导致公式无法识别。
+      </div>
+    </div>
+
+    <div class="stats" id="stats" style="display:none;">
+      <div class="stat">
+        <span class="stat-value" id="statTotal">0</span>
+        <span>公式总数</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="statInline">0</span>
+        <span>行内公式</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="statBlock">0</span>
+        <span>块级公式</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="statFailed">0</span>
+        <span>失败</span>
+      </div>
+    </div>
+
+    <div class="btn-bar">
+      <button class="btn btn-primary" id="convertBtn">
+        ⚡ 转换并预览
+      </button>
+      <button class="btn btn-success" id="copyBtn">
+        📋 复制到剪贴板
+      </button>
+      <button class="btn btn-secondary" id="clearBtn">
+        🗑️ 清空
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">
+          📥 粘贴区
+          <span class="badge">Ctrl+V 粘贴</span>
+        </span>
+        <span class="paste-hint">从豆包复制内容后，在此粘贴（建议 Ctrl+V）</span>
+      </div>
+      <div class="card-body">
+        <div
+          class="paste-area"
+          id="pasteArea"
+          contenteditable="true"
+          data-placeholder="在此粘贴从豆包复制的内容，工具将自动识别并转换 LaTeX 公式..."
+          spellcheck="false"
+        ></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">
+          👁️ 预览区
+          <span class="badge">可直接选中复制</span>
+        </span>
+        <span class="paste-hint">转换后的内容，可直接 Ctrl+A → Ctrl+C 复制到 Word</span>
+      </div>
+      <div class="card-body">
+        <div
+          class="preview-area"
+          id="previewArea"
+          contenteditable="true"
+          spellcheck="false"
+        ></div>
+      </div>
+    </div>
+
+    <div class="status-bar" id="statusBar">准备好转换公式了</div>
+
+    <footer>
+      使用 <strong>KaTeX</strong> 引擎渲染 · 纯前端，无需后端 · 数据仅在本地处理
+    </footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script>
+    // ==============================================================
+    // 豆包公式 → Word 转换工具 v2
+    //
+    // 核心策略：
+    // 1. 优先解析粘贴内容中的 KaTeX HTML——提取 data-math 属性得到原始 LaTeX
+    // 2. 回退方案：纯文本中的 LaTeX 分隔符 ($...$, $$...$$ 等)
+    // 3. 所有公式都用 katex.renderToString() 重新渲染，确保输出标准 HTML
+    // ==============================================================
+
+    const pasteArea   = document.getElementById('pasteArea');
+    const previewArea = document.getElementById('previewArea');
+    const convertBtn  = document.getElementById('convertBtn');
+    const copyBtn     = document.getElementById('copyBtn');
+    const clearBtn    = document.getElementById('clearBtn');
+    const statusBar   = document.getElementById('statusBar');
+    const statsDiv    = document.getElementById('stats');
+    const themeToggle = document.getElementById('themeToggle');
+    const toast       = document.getElementById('toast');
+
+    const statTotal  = document.getElementById('statTotal');
+    const statInline = document.getElementById('statInline');
+    const statBlock  = document.getElementById('statBlock');
+    const statFailed = document.getElementById('statFailed');
+
+    // ==============================================================
+    // 工具函数
+    // ==============================================================
+
+    function showToast(msg, duration = 2000) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), duration);
+    }
+
+    function setStatus(msg, type = '') {
+      statusBar.textContent = msg;
+      statusBar.className = 'status-bar' + (type ? ' ' + type : '');
+    }
+
+    // HTML 转义（仅用于纯文本节点，不用于已渲染的公式 HTML）
+    function escapeHtml(text) {
+      return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ==============================================================
+    // 公式解析与渲染
+    // ==============================================================
+
+    /**
+     * 从 KaTeX 渲染后的 HTML 中提取公式信息
+     * 策略：提取 <annotation> 标签中的原始 LaTeX（最可靠）
+     */
+    function extractFormulasFromHtml(html) {
+      const results = [];
+      const semanticsRe = /<semantics[^>]*>([\s\S]*?)<\/semantics>/g;
+      const annotationRe = /<annotation[^>]*>([\s\S]*?)<\/annotation>/;
+
+      let match;
+      while ((match = semanticsRe.exec(html)) !== null) {
+        const semantics = match[1];
+        const annotMatch = annotationRe.exec(semantics);
+        if (annotMatch) {
+          const latex = annotMatch[1].trim();
+          if (!latex) continue;
+          const isDisplay = semantics.includes('display="true"') ||
+                            semantics.includes("display='true'");
+          results.push({ latex, display: isDisplay ? 'block' : 'inline', from: 'annotation' });
+        }
+      }
+
+      const seen = new Set();
+      return results.filter(r => {
+        if (seen.has(r.latex)) return false;
+        seen.add(r.latex);
+        return true;
+      });
+    }
+
+    /**
+     * 从纯文本中识别 LaTeX 公式
+     */
+    function extractFormulasFromText(text) {
+      const results = [];
+      const delimiters = [
+        // 块级: $$...$$
+        { type: 'block', re: /\$\$([\s\S]+?)\$\$/g },
+        // 行内: \(...\)，必须在 \ 处理前
+        { type: 'inline', re: /\\\((.+?)\\\)/g },
+        // 块级: \[...\]
+        { type: 'block', re: /\\\[([\s\S]+?)\\\]/g },
+        // 行内: $...$ （单行，不跨换行）
+        { type: 'inline', re: /\$([^$\n]+?)\$/g },
+      ];
+
+      const positions = [];
+      for (const d of delimiters) {
+        d.re.lastIndex = 0;
+        let m;
+        while ((m = d.re.exec(text)) !== null) {
+          positions.push({
+            start: m.index,
+            end: m.index + m[0].length,
+            latex: m[1].trim(),
+            display: d.type
+          });
+        }
+      }
+
+      // 排序并去重（重叠时保留更长的）
+      positions.sort((a, b) => a.start - b.start);
+      const filtered = [];
+      for (const p of positions) {
+        const last = filtered[filtered.length - 1];
+        if (last && p.start < last.end) {
+          if (p.end - p.start > last.end - last.start) {
+            filtered[filtered.length - 1] = p;
+          }
+        } else {
+          filtered.push(p);
+        }
+      }
+
+      return filtered.map(p => ({ ...p, from: 'text' }));
+    }
+
+    /**
+     * 用 KaTeX 渲染单条公式，返回 HTML 字符串
+     * 优先使用 MathML 模式（Word 原生支持），降级到 HTML+SVG
+     */
+    function renderFormula(latex, display) {
+      const options = {
+        displayMode: display === 'block',
+        throwOnError: false,
+        trust: true,
+      };
+
+      // 策略1：MathML 模式 —— Word 能原生渲染 MathML
+      try {
+        const mathmlHtml = katex.renderToString(latex, {
+          ...options,
+          output: 'mathml',
+        });
+        if (mathmlHtml && mathmlHtml.includes('<math')) {
+          return mathmlHtml;
+        }
+      } catch (e) {
+        // MathML 失败，继续尝试 HTML
+      }
+
+      // 策略2：HTML 模式（降级保底）
+      try {
+        return katex.renderToString(latex, {
+          ...options,
+          output: 'html',
+          throwOnError: false,
+          strict: false,
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    /**
+     * 主转换函数：处理粘贴区内容 → 渲染到预览区
+     * 策略：保留原文文本顺序，只将 LaTeX 公式替换为 MathML
+     */
+    function convert() {
+      const pasteEl = pasteArea;
+
+      // 获取粘贴区的内部 HTML（反映真实的 DOM 结构）
+      const pasteHtml = pasteEl.innerHTML;
+      const pasteText = pasteEl.textContent || '';
+
+      if (!pasteText.trim()) {
+        setStatus('请先在粘贴区输入内容', 'error');
+        showToast('请先粘贴内容');
+        return;
+      }
+
+      const stats = { total: 0, inline: 0, block: 0, failed: 0 };
+
+      // ==============================================================
+      // 阶段1：从粘贴的 HTML 中提取 KaTeX 公式
+      // ==============================================================
+      const htmlFormulas = extractFormulasFromHtml(pasteHtml);
+      const knownLatex = new Set(htmlFormulas.map(f => f.latex));
+
+      // ==============================================================
+      // 阶段2：从纯文本中提取 LaTeX 公式（兜底）
+      // ==============================================================
+      const textFormulas = extractFormulasFromText(pasteText);
+
+      // 合并公式列表（跳过已在 HTML 中出现过的文本公式）
+      const allFormulas = [
+        ...htmlFormulas,
+        ...textFormulas.filter(f => !knownLatex.has(f.latex))
+      ];
+
+      if (allFormulas.length === 0) {
+        // 没有任何公式，显示原文（保留换行）
+        previewArea.innerHTML = pasteText.replace(/\n/g, '<br>');
+        setStatus('⚠️ 未检测到 LaTeX 公式，已保留原文', 'error');
+        showToast('未检测到公式');
+        return;
+      }
+
+      // ==============================================================
+      // 阶段3：构建预览区内容
+      // 策略：保留原文文本顺序，逐段处理
+      // ==============================================================
+      const segments = [];
+      let lastIndex = 0;
+
+      // 按起始位置排序
+      allFormulas.sort((a, b) => a.start - b.start);
+
+      for (const f of allFormulas) {
+        // 1. 先追加公式前的原文文本
+        if (f.start > lastIndex) {
+          const textBefore = pasteText.substring(lastIndex, f.start);
+          // 保留换行
+          segments.push({ kind: 'text', content: textBefore });
+        }
+
+        // 2. 渲染公式
+        const html = renderFormula(f.latex, f.display);
+        if (html) {
+          segments.push({ kind: 'formula', display: f.display, html });
+          stats.total++;
+          if (f.display === 'block') stats.block++;
+          else stats.inline++;
+        } else {
+          // 渲染失败，保留原文 LaTeX
+          segments.push({ kind: 'text', content: f.latex });
+          stats.failed++;
+        }
+
+        lastIndex = f.end;
+      }
+
+      // 3. 追加最后一个公式之后的剩余文本
+      if (lastIndex < pasteText.length) {
+        const textAfter = pasteText.substring(lastIndex);
+        segments.push({ kind: 'text', content: textAfter });
+      }
+
+      // ==============================================================
+      // 阶段4：构建预览区 HTML
+      // ==============================================================
+      const previewHtml = segments.map(seg => {
+        if (seg.kind === 'text') {
+          // 中文文本不需要转义（contenteditable 会正确显示）
+          // 只需保留换行
+          return seg.content.replace(/\n/g, '<br>');
+        } else if (seg.display === 'block') {
+          return `<div style="text-align:center;margin:0.7em 0;overflow-x:auto;">${seg.html}</div>`;
+        } else {
+          return seg.html;
+        }
+      }).join('');
+
+      // 写入预览区
+      previewArea.innerHTML = previewHtml;
+
+      // 更新统计
+      if (stats.total > 0) {
+        statsDiv.style.display = 'flex';
+        statTotal.textContent  = stats.total;
+        statInline.textContent = stats.inline;
+        statBlock.textContent  = stats.block;
+        statFailed.textContent = stats.failed;
+      } else {
+        statsDiv.style.display = 'none';
+      }
+
+      // 更新状态
+      if (stats.total > 0) {
+        let msg = `✅ 转换完成！共处理 ${stats.total} 个公式`;
+        if (stats.failed > 0) msg += `（${stats.failed} 个解析失败，已保留原文）`;
+        setStatus(msg, 'success');
+        showToast('转换成功！');
+      } else {
+        setStatus('⚠️ 公式全部解析失败', 'error');
+        showToast('解析失败');
+      }
+    }
+
+    // ==============================================================
+    // 复制到剪贴板
+    // ==============================================================
+
+    async function copyToClipboard() {
+      const html = previewArea.innerHTML;
+      const text = previewArea.textContent || '';
+
+      if (!html.trim()) {
+        setStatus('预览区为空，请先转换内容', 'error');
+        showToast('预览区为空');
+        return;
+      }
+
+      try {
+        // MathML 需要 XML 命名空间声明才能被 Word 正确识别
+        // 给所有 <math> 标签补上 xmlns 属性
+        const htmlWithNs = html.replace(
+          /<math(?![^>]*xmlns)[^>]*>/g,
+          '<math xmlns="http://www.w3.org/1998/Math/MathML">'
+        );
+
+        // 完整 HTML 文档结构，模拟网页格式以提升 Word 兼容性
+        const htmlToCopy = `<html><body>${htmlWithNs}</body></html>`;
+
+        const clipboardItem = new ClipboardItem({
+          'text/html': new Blob([htmlToCopy], { type: 'text/html' }),
+          'text/plain': new Blob([text], { type: 'text/plain' })
+        });
+
+        await navigator.clipboard.write([clipboardItem]);
+        setStatus('✅ 已复制到剪贴板！直接 Ctrl+V 粘贴到 Word 即可', 'success');
+        showToast('复制成功！');
+      } catch (e) {
+        // 降级：只写纯文本
+        try {
+          await navigator.clipboard.writeText(text);
+          setStatus('⚠️ HTML 复制失败，已复制纯文本（建议使用 Chrome 浏览器）', 'error');
+          showToast('仅复制了纯文本');
+        } catch (e2) {
+          setStatus('复制失败：' + e2.message, 'error');
+          showToast('复制失败');
+        }
+      }
+    }
+
+    // ==============================================================
+    // 清空
+    // ==============================================================
+
+    function clear() {
+      pasteArea.textContent = '';
+      previewArea.innerHTML = '';
+      statsDiv.style.display = 'none';
+      setStatus('准备好转换公式了');
+      pasteArea.focus();
+    }
+
+    // ==============================================================
+    // 主题切换
+    // ==============================================================
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      themeToggle.textContent = isDark ? '☀️' : '🌙';
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    }
+
+    function loadTheme() {
+      const saved = localStorage.getItem('theme');
+      if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+        themeToggle.textContent = '☀️';
+      }
+    }
+
+    // ==============================================================
+    // 事件绑定
+    // ==============================================================
+
+    convertBtn.addEventListener('click', convert);
+    copyBtn.addEventListener('click', copyToClipboard);
+    clearBtn.addEventListener('click', clear);
+    themeToggle.addEventListener('click', toggleTheme);
+
+    // Ctrl+Enter 快捷转换
+    pasteArea.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.key === 'Enter') {
+        e.preventDefault();
+        convert();
+      }
+    });
+
+    // 粘贴事件拦截：检测右键粘贴（paste 事件），提示用户使用 Ctrl+V
+    pasteArea.addEventListener('paste', (e) => {
+      // 允许默认行为（Ctrl+V 自动携带 HTML），我们不需要干预
+      // 只是记录一下
+    });
+
+    // 加载主题
+    loadTheme();
+
+    // 自动聚焦
+    pasteArea.focus();
+  </script>
+</body>
+</html>
